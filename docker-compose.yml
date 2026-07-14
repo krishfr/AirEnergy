@@ -1,0 +1,45 @@
+version: '3.9'
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: airenergy_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: airenergy
+      POSTGRES_USER: airenergy_user
+      POSTGRES_PASSWORD: airenergy_pass
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U airenergy_user -d airenergy"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  server:
+    build: ./server
+    container_name: airenergy_server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 5002
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: airenergy
+      DB_USER: airenergy_user
+      DB_PASSWORD: airenergy_pass
+      JWT_SECRET: airenergy_super_secret_2024
+      JWT_EXPIRES_IN: 7d
+      NODE_ENV: production
+    ports:
+      - "5002:5002"
+  client:
+    build: ./client
+    container_name: airenergy_client
+    depends_on:
+      - server
+    ports:
+      - "3002:80"
+volumes:
+  pgdata:
